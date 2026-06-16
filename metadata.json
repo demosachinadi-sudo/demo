@@ -1,0 +1,6 @@
+{
+  "name": "Glassmorphic Tap Contest",
+  "description": "A glassmorphism-designed registration and login web app featuring real-time email verification, user profile tracking, and a 1-minute competitive tap-count competition recorded to a Firestore leaderboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

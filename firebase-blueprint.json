@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Details entered during user registration (excluding password). Private fields are guarded by authenticated reads.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Unique user ID from Firebase Auth"
+        },
+        "name": {
+          "type": "string",
+          "description": "User's full name"
+        },
+        "email": {
+          "type": "string",
+          "description": "User's register email"
+        },
+        "phone": {
+          "type": "string",
+          "description": "User's telephone number"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Profile picture (Base64 string or preset SVG path)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when account was created"
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "User's personal best tap score within one minute"
+        }
+      },
+      "required": ["uid", "name", "email", "phone", "photoURL", "createdAt"]
+    },
+    "TapSession": {
+      "title": "TapSession",
+      "description": "A single tap trial session completed by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the user who performed the tap trial"
+        },
+        "userName": {
+          "type": "string",
+          "description": "Name of the user for leaderboard display"
+        },
+        "userPhoto": {
+          "type": "string",
+          "description": "Profile photo of the user at the time of session"
+        },
+        "tapCount": {
+          "type": "integer",
+          "description": "Number of taps registered within sixty seconds"
+        },
+        "tappedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC date and time when the session was saved"
+        }
+      },
+      "required": ["userId", "userName", "userPhoto", "tapCount", "tappedAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Individual user profiles stored by UID."
+    },
+    "tap_sessions/{sessionId}": {
+      "schema": "TapSession",
+      "description": "History of tap trial sessions completed, read globally for the leaderboard."
+    }
+  }
+}

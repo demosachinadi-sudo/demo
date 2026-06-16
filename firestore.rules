@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // Reusable, Hardened Security Helper Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    
+    function incoming() {
+      return request.resource.data;
+    }
+    
+    function existing() {
+      return resource.data;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Entity Schema Validation Functions
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'createdAt'])
+        && data.keys().size() <= 9
+        && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 150
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && (!('phone' in data) || data.phone is string)
+        && (!('photoURL' in data) || data.photoURL is string && data.photoURL.size() <= 600000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTapSession(data) {
+      return data.keys().hasAll(['userId', 'userName', 'userPhoto', 'tapCount', 'tappedAt'])
+        && data.keys().size() <= 7
+        && data.userId == request.auth.uid
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 150
+        && data.userPhoto is string && data.userPhoto.size() <= 600000
+        && data.tapCount is int && data.tapCount >= 0 && data.tapCount <= 2000
+        && data.tappedAt is timestamp;
+    }
+
+    // 2. Collection Rules
+    match /users/{userId} {
+      // Allow user to get their own profile (verified or unverified at first lookup during reload)
+      allow get: if isOwner(userId);
+      
+      // Allow creation of profile immediately during signup so details are not lost, regardless of email verification
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().createdAt == request.time;
+      
+      // Verification check occurs when they actually try to update their info/score or access the system
+      allow update: if isVerifiedUser() && isOwner(userId) && isValidUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'photoURL', 'bestScore'])
+        );
+      
+      allow delete: if false; // Zero orphaned deletions
+    }
+
+    match /tap_sessions/{sessionId} {
+      // Must be logged in and email verified to read or post game sessions
+      allow get: if isVerifiedUser();
+      
+      // Query enforcement: The rule validates resource is accessible for secure listing
+      allow list: if isVerifiedUser();
+      
+      // Create session ONLY if verified and session matches server timestamp
+      allow create: if isVerifiedUser() 
+        && isValidId(sessionId) 
+        && isValidTapSession(incoming()) 
+        && incoming().tappedAt == request.time;
+        
+      allow update, delete: if false; // Tap records are immutable audit logs
+    }
+  }
+}
